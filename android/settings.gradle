@@ -1,5 +1,16 @@
 
 pluginManagement {
+    buildscript {
+        repositories {
+            google()
+            mavenCentral()
+        }
+        dependencies {
+            // AGP 7.4's bundled D8 crashes while dexing newer Android libraries.
+            classpath "com.android.tools:r8:8.3.37"
+        }
+    }
+
     def flutterSdkPath = {
         def properties = new Properties()
         file("local.properties").withInputStream { properties.load(it) }
@@ -24,4 +35,3 @@ plugins {
 }
 
 include ":app"
-
