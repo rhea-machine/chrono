@@ -362,6 +362,25 @@ class Alarm extends CustomizableListItem {
     _time = time;
   }
 
+  Future<void> shiftTime(Duration offset) async {
+    if (isSnoozed) {
+      throw StateError('Cannot shift an alarm while it is snoozed');
+    }
+
+    // Shift the clock time, not a date, so daylight saving changes have no effect.
+    final seconds =
+        (_time.toSeconds() + offset.inSeconds) % Duration.secondsPerDay;
+    await cancel();
+    _time = Time(
+      hour: seconds ~/ Duration.secondsPerHour,
+      minute: (seconds ~/ Duration.secondsPerMinute) % Duration.minutesPerHour,
+      second: seconds % Duration.secondsPerMinute,
+    );
+    // Unlike handleEdit(), update() keeps disabled alarms disabled.
+    await update(
+        'shiftTime(): Alarm shifted by ${offset.inMinutes} minutes by user');
+  }
+
   void setTimeFromTimeOfDay(TimeOfDay timeOfDay) {
     _time = Time.fromTimeOfDay(timeOfDay);
   }

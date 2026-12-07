@@ -775,5 +775,23 @@
   "arabicNumeral": "Arabic",
   "showDigitalClock": "Show digital clock",
   "backgroundServiceIntervalSetting": "Background service interval",
-  "backgroundServiceIntervalSettingDescription": "Lower interval will help keep the app alive, at the cost of some battery life"
+  "backgroundServiceIntervalSettingDescription": "Lower interval will help keep the app alive, at the cost of some battery life",
+  "shiftAlarmTimesAction": "Shift alarm times",
+  "@shiftAlarmTimesAction": {},
+  "shiftAlarmTimesDescription": "Changes the saved times. Repeat days and dates stay unchanged, even across midnight.",
+  "@shiftAlarmTimesDescription": {},
+  "shiftAlarmEarlier": "Earlier",
+  "@shiftAlarmEarlier": {},
+  "shiftAlarmLater": "Later",
+  "@shiftAlarmLater": {},
+  "cannotShiftSnoozedAlarms": "Cannot shift times while a selected alarm is snoozed",
+  "@cannotShiftSnoozedAlarms": {},
+  "alarmTimesShifted": "{count, plural, =1{Alarm time updated} other{{count} alarm times updated}}",
+  "@alarmTimesShifted": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "shiftAlarmTimesFailed": "Could not update all alarm times. Some alarms may have changed.",
+  "@shiftAlarmTimesFailed": {}
 }

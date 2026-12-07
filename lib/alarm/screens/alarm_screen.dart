@@ -6,6 +6,7 @@ import 'package:clock_app/alarm/utils/next_alarm.dart';
 import 'package:clock_app/alarm/widgets/alarm_card.dart';
 import 'package:clock_app/alarm/widgets/alarm_description.dart';
 import 'package:clock_app/alarm/widgets/alarm_time_picker.dart';
+import 'package:clock_app/alarm/widgets/alarm_time_shift_dialog.dart';
 import 'package:clock_app/audio/logic/ringtones.dart';
 import 'package:clock_app/common/logic/customize_screen.dart';
 import 'package:clock_app/common/types/file_item.dart';
@@ -17,6 +18,7 @@ import 'package:clock_app/common/widgets/fab.dart';
 import 'package:clock_app/common/widgets/list/customize_list_item_screen.dart';
 import 'package:clock_app/common/widgets/list/persistent_list_view.dart';
 import 'package:clock_app/common/widgets/time_picker.dart';
+import 'package:clock_app/developer/logic/logger.dart';
 import 'package:clock_app/navigation/types/quick_action_controller.dart';
 import 'package:clock_app/settings/data/settings_schema.dart';
 import 'package:clock_app/settings/types/setting.dart';
@@ -40,6 +42,7 @@ class _AlarmScreenState extends State<AlarmScreen> {
   late Setting _showSort;
   late Setting _showNextAlarm;
   late Alarm? nextAlarm;
+  bool _isShiftingAlarms = false;
 
   void update(value) {
     setState(() {});
@@ -169,6 +172,58 @@ class _AlarmScreenState extends State<AlarmScreen> {
     _listController.changeItems((alarms) {});
   }
 
+  Future<void> _handleShiftAlarmTimes(List<Alarm> alarms) async {
+    if (_isShiftingAlarms || alarms.isEmpty) return;
+    _isShiftingAlarms = true;
+    final localizations = AppLocalizations.of(context)!;
+
+    try {
+      if (alarms.any((alarm) => alarm.isSnoozed)) {
+        showSnackBar(context, localizations.cannotShiftSnoozedAlarms,
+            fab: true, navBar: true);
+        return;
+      }
+
+      final offset = await showDialog<Duration>(
+        context: context,
+        builder: (context) => const AlarmTimeShiftDialog(),
+      );
+      if (offset == null || !mounted) return;
+
+      // Background updates may have reloaded the list while the dialog was open.
+      final selectedIds = alarms.map((alarm) => alarm.id).toSet();
+      final currentAlarms = _listController
+          .getItems()
+          .where((alarm) => selectedIds.contains(alarm.id))
+          .toList();
+      if (currentAlarms.isEmpty) return;
+      if (currentAlarms.any((alarm) => alarm.isSnoozed)) {
+        showSnackBar(context, localizations.cannotShiftSnoozedAlarms,
+            fab: true, navBar: true);
+        return;
+      }
+
+      for (final alarm in currentAlarms) {
+        await alarm.shiftTime(offset);
+      }
+      if (mounted) {
+        showSnackBar(
+            context, localizations.alarmTimesShifted(currentAlarms.length),
+            fab: true, navBar: true);
+      }
+    } catch (error, stackTrace) {
+      logger.e('Failed to shift alarm times',
+          error: error, stackTrace: stackTrace);
+      if (mounted) {
+        showSnackBar(context, localizations.shiftAlarmTimesFailed,
+            fab: true, navBar: true);
+      }
+    } finally {
+      _isShiftingAlarms = false;
+      if (mounted) _listController.changeItems((alarms) {});
+    }
+  }
+
   void _handleDeleteAlarm(Alarm alarm) {
     _listController.deleteItem(alarm);
   }
@@ -238,9 +293,15 @@ class _AlarmScreenState extends State<AlarmScreen> {
   }
 
   List<ListFilterCustomAction<Alarm>> _getCustomActions() {
-    if (!_showFilters.value) return [];
+    final shiftAction = ListFilterCustomAction<Alarm>(
+      name: AppLocalizations.of(context)!.shiftAlarmTimesAction,
+      icon: Icons.more_time_rounded,
+      action: _handleShiftAlarmTimes,
+    );
+    if (!_showFilters.value) return [shiftAction];
 
     return [
+      shiftAction,
       ListFilterCustomAction(
           name: AppLocalizations.of(context)!.enableAllFilteredAlarmsAction,
           icon: Icons.alarm_on_rounded,

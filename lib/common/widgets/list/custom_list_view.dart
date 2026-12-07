@@ -266,10 +266,10 @@ class _CustomListViewState<Item extends ListItem>
     });
   }
 
-  void _handleCustomAction(ListFilterCustomAction<Item> action) {
+  Future<void> _handleCustomAction(ListFilterCustomAction<Item> action) async {
     final items = _getActionableItems();
-    action.action(items);
     _endSelection();
+    await action.action(items);
   }
 
   void _handleDeleteAction() async {

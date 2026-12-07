@@ -794,5 +794,19 @@
   "useBackgroundServiceSetting": "Utiliser le service en arrière-plan",
   "@useBackgroundServiceSetting": {},
   "useBackgroundServiceSettingDescription": "Pourrait aider à maintenir l'application en vie en arrière-plan",
-  "@useBackgroundServiceSettingDescription": {}
+  "@useBackgroundServiceSettingDescription": {},
+  "shiftAlarmTimesAction": "Décaler l’heure des alarmes",
+  "@shiftAlarmTimesAction": {},
+  "shiftAlarmTimesDescription": "Modifie les heures enregistrées. Les jours et les dates restent inchangés, même en passant minuit.",
+  "@shiftAlarmTimesDescription": {},
+  "shiftAlarmEarlier": "Plus tôt",
+  "@shiftAlarmEarlier": {},
+  "shiftAlarmLater": "Plus tard",
+  "@shiftAlarmLater": {},
+  "cannotShiftSnoozedAlarms": "Impossible de décaler les heures lorsqu’une alarme sélectionnée est en rappel",
+  "@cannotShiftSnoozedAlarms": {},
+  "alarmTimesShifted": "{count, plural, =1{Heure de l’alarme modifiée} other{Heures de {count} alarmes modifiées}}",
+  "@alarmTimesShifted": {},
+  "shiftAlarmTimesFailed": "Certaines heures n’ont pas pu être modifiées. Des alarmes ont peut-être déjà été décalées.",
+  "@shiftAlarmTimesFailed": {}
 }
