@@ -9,14 +9,26 @@ import android.content.SharedPreferences
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.util.Log
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 
 class DigitalClockWidgetProvider : HomeWidgetProvider() {
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
+    }
+
     fun spToPx(
         sp: Float,
         context: Context,
@@ -34,10 +46,13 @@ class DigitalClockWidgetProvider : HomeWidgetProvider() {
         Log.d("CHRONO", "Updating Digital Clock Widget")
 
         appWidgetIds.forEach { appWidgetId ->
+            val largeClock = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                widgetData.getBoolean("largeClock", true)
+            val layout = if (largeClock) R.layout.large_clock_widget else R.layout.digital_clock_widget
             // Create an Intent to launch ExampleActivity.
             // Open App on Widget Click
             val views =
-                RemoteViews(context.packageName, R.layout.digital_clock_widget).apply {
+                RemoteViews(context.packageName, layout).apply {
                     // Open App on Widget Click
                     val pendingIntent: PendingIntent =
                         PendingIntent.getActivity(
@@ -78,11 +93,13 @@ class DigitalClockWidgetProvider : HomeWidgetProvider() {
                             900 to R.id.widget_clock_900,
                         )
 
-                    timeFontWeightMap.forEach { it ->
-                        if (it.key != timeFontWeight) {
-                            setViewVisibility(it.value, View.GONE)
-                        } else {
-                            setViewVisibility(it.value, View.VISIBLE)
+                    if (!largeClock) {
+                        timeFontWeightMap.forEach { it ->
+                            if (it.key != timeFontWeight) {
+                                setViewVisibility(it.value, View.GONE)
+                            } else {
+                                setViewVisibility(it.value, View.VISIBLE)
+                            }
                         }
                     }
 
@@ -106,7 +123,7 @@ class DigitalClockWidgetProvider : HomeWidgetProvider() {
                             setViewVisibility(it.value, View.VISIBLE)
                         }
                     }
-                    val textClock = timeFontWeightMap[timeFontWeight] ?: R.id.widget_clock_500
+                    val textClock = if (largeClock) R.id.widget_large_clock else timeFontWeightMap[timeFontWeight] ?: R.id.widget_clock_500
                     val textDate = dateFontWeightMap[dateFontWeight] ?: R.id.widget_date_500
                     //
                     setCharSequence(textClock, "setFormat24Hour", timeFormat)
@@ -130,14 +147,21 @@ class DigitalClockWidgetProvider : HomeWidgetProvider() {
                     setInt(textDate, "setTextColor", Color.parseColor(dateColor))
 
                     if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                        setInt(textClock, "setMaxHeight", spToPx(timeSize.toFloat(), context))
                         setInt(textDate, "setMaxHeight", spToPx(dateSize.toFloat(), context))
                         setInt(textDate, "setHeight", spToPx(dateSize.toFloat(), context))
-                        setInt(textClock, "setHeight", spToPx(timeSize.toFloat(), context))
+                        if (!largeClock) {
+                            setInt(textClock, "setMaxHeight", spToPx(timeSize.toFloat(), context))
+                            setInt(textClock, "setHeight", spToPx(timeSize.toFloat(), context))
+                        }
                         // setViewLayoutHeight(textClock, timeSize.toFloat(), TypedValue.COMPLEX_UNIT_SP)
                         // setViewLayoutHeight(textDate, dateSize.toFloat(), TypedValue.COMPLEX_UNIT_SP)
                     }
                     setViewVisibility(textDate, if (showDate) View.VISIBLE else View.GONE)
+                    if (largeClock) {
+                        setInt(textClock, "setGravity", horizontalAlignment or Gravity.CENTER_VERTICAL)
+                        setViewVisibility(R.id.large_widget_date_holder, if (showDate) View.VISIBLE else View.GONE)
+                        setTextViewTextSize(textDate, TypedValue.COMPLEX_UNIT_SP, dateSize.toFloat())
+                    }
                     //
                     // R.layout.digital_clock_widget.findViewById(R.id.widget_text_clock).apply {
                     //     val param =
@@ -192,6 +216,7 @@ class DigitalClockWidgetProvider : HomeWidgetProvider() {
                         )
                     setOnClickPendingIntent(textClock, pendingIntentWithData)
                     setOnClickPendingIntent(textDate, pendingIntentWithData)
+                    setOnClickPendingIntent(R.id.widget_holder, pendingIntentWithData)
                 }
             // Get the layout for the widget and attach an onClick listener to
             // the button.

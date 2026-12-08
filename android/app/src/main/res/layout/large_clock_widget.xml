@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/widget_holder"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:id="@+id/large_widget_date_holder"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <TextClock
+            android:id="@+id/widget_date_100"
+            style="@style/LargeClockDate"
+            android:textFontWeight="100" />
+
+        <TextClock
+            android:id="@+id/widget_date_200"
+            style="@style/LargeClockDate"
+            android:textFontWeight="200" />
+
+        <TextClock
+            android:id="@+id/widget_date_300"
+            style="@style/LargeClockDate"
+            android:textFontWeight="300" />
+
+        <TextClock
+            android:id="@+id/widget_date_400"
+            style="@style/LargeClockDate"
+            android:textFontWeight="400" />
+
+        <TextClock
+            android:id="@+id/widget_date_500"
+            style="@style/LargeClockDate"
+            android:textFontWeight="500"
+            android:visibility="visible"
+            tools:text="Tue, 8 Dec" />
+
+        <TextClock
+            android:id="@+id/widget_date_600"
+            style="@style/LargeClockDate"
+            android:textFontWeight="600" />
+
+        <TextClock
+            android:id="@+id/widget_date_700"
+            style="@style/LargeClockDate"
+            android:textFontWeight="700" />
+
+        <TextClock
+            android:id="@+id/widget_date_800"
+            style="@style/LargeClockDate"
+            android:textFontWeight="800" />
+
+        <TextClock
+            android:id="@+id/widget_date_900"
+            style="@style/LargeClockDate"
+            android:textFontWeight="900" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <TextClock
+            android:id="@+id/widget_large_clock"
+            style="@style/LargeClockTime"
+            android:visibility="visible"
+            tools:text="14:37" />
+    </FrameLayout>
+</LinearLayout>

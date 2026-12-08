@@ -793,5 +793,9 @@
     }
   },
   "shiftAlarmTimesFailed": "Could not update all alarm times. Some alarms may have changed.",
-  "@shiftAlarmTimesFailed": {}
+  "@shiftAlarmTimesFailed": {},
+  "largeClockSetting": "Large clock",
+  "@largeClockSetting": {},
+  "largeClockSettingDescription": "A condensed clock that fits the widget without stretching. Resize the widget on your home screen to change the clock size. This style uses a fixed font weight.",
+  "@largeClockSettingDescription": {}
 }

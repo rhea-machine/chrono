@@ -80,6 +80,20 @@ SettingGroup widgetSettingSchema = SettingGroup(
                 false, onChange: (context, value) async {
               setDigitalClockWidgetData(context);
             }),
+            SwitchSetting(
+              "Large Clock",
+              (context) => AppLocalizations.of(context)!.largeClockSetting,
+              true,
+              getDescription: (context) =>
+                  AppLocalizations.of(context)!.largeClockSettingDescription,
+              enableConditions: [
+                GeneralCondition(
+                    () => (androidInfo?.version.sdkInt ?? 34) >= 26)
+              ],
+              onChange: (context, value) {
+                setDigitalClockWidgetData(context);
+              },
+            ),
             SliderSetting(
               "Size",
               (context) => AppLocalizations.of(context)!.sizeSetting,
@@ -87,6 +101,7 @@ SettingGroup widgetSettingSchema = SettingGroup(
               150,
               70,
               enableConditions: [
+                ValueCondition(["Large Clock"], (value) => value == false),
                 GeneralCondition(
                     () => (androidInfo?.version.sdkInt ?? 34) >= 26)
               ],
@@ -112,6 +127,14 @@ SettingGroup widgetSettingSchema = SettingGroup(
               900,
               500,
               snapLength: 100,
+              enableConditions: [
+                CompoundCondition(
+                  ValueCondition(["Large Clock"], (value) => value == false),
+                  GeneralCondition(
+                      () => (androidInfo?.version.sdkInt ?? 34) < 26),
+                  (manualMode, legacyAndroid) => manualMode || legacyAndroid,
+                ),
+              ],
               onChange: (context, value) async {
                 setDigitalClockWidgetData(context);
               },

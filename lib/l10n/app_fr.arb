@@ -808,5 +808,9 @@
   "alarmTimesShifted": "{count, plural, =1{Heure de l’alarme modifiée} other{Heures de {count} alarmes modifiées}}",
   "@alarmTimesShifted": {},
   "shiftAlarmTimesFailed": "Certaines heures n’ont pas pu être modifiées. Des alarmes ont peut-être déjà été décalées.",
-  "@shiftAlarmTimesFailed": {}
+  "@shiftAlarmTimesFailed": {},
+  "largeClockSetting": "Grande horloge",
+  "@largeClockSetting": {},
+  "largeClockSettingDescription": "Une horloge condensée qui s’adapte au widget sans déformation. Redimensionnez le widget sur l’écran d’accueil pour changer la taille de l’horloge. Ce style utilise une graisse fixe.",
+  "@largeClockSettingDescription": {}
 }

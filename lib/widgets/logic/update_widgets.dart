@@ -11,6 +11,7 @@ void setDigitalClockWidgetData(BuildContext context) async {
     final layoutSettingGroup = digitalClockSettingGroup.getGroup('Layout');
     final dateSettingGroup = digitalClockSettingGroup.getGroup('Date');
     final timeSettingGroup = digitalClockSettingGroup.getGroup('Time');
+    final bool largeClock = timeSettingGroup.getSetting('Large Clock').value;
     final int horizontalAlignment =
         layoutSettingGroup.getSetting('Horizontal Alignment').value;
     final bool showDate = dateSettingGroup.getSetting('Show Date').value;
@@ -46,6 +47,7 @@ void setDigitalClockWidgetData(BuildContext context) async {
 
     await HomeWidget.saveWidgetData("timeFormat", timeFormat);
     await HomeWidget.saveWidgetData("dateFormat", dateFormat);
+    await HomeWidget.saveWidgetData<bool>('largeClock', largeClock);
     await HomeWidget.saveWidgetData<bool>('showDate', showDate);
     await HomeWidget.saveWidgetData<int>('timeSize', timeSize);
     await HomeWidget.saveWidgetData<int>('dateSize', dateSize);
