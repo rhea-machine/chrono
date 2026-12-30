@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:clock_app/common/data/paths.dart';
@@ -12,6 +13,11 @@ import 'package:queue/queue.dart';
 import 'package:watcher/watcher.dart';
 
 final queue = Queue();
+
+// Distinguishes the temporary files of isolates that write the same key at the
+// same time. The queue above only orders the writes of a single isolate.
+final _isolateTag = Random.secure().nextInt(1 << 32).toRadixString(16);
+
 final watcherSubscriptions = <String, StreamSubscription>{};
 
 void watchTextFile(String key, void Function(WatchEvent) callback) {
@@ -82,11 +88,17 @@ Future<void> initTextFile(String key, String value) async {
 Future<void> saveTextFile(String key, String content) async {
   await queue.add(() async {
     String appDataDirectory = getAppDataDirectoryPathSync();
-    File file = File(path.join(appDataDirectory, '$key.txt'));
-    if (!file.existsSync()) {
-      file.createSync();
+    String filePath = path.join(appDataDirectory, '$key.txt');
+    // Renaming replaces the file atomically, so other isolates read either the
+    // old or the new content, never an empty or partial file.
+    File temporaryFile = File('$filePath.$_isolateTag.tmp');
+    try {
+      await temporaryFile.writeAsString(content, flush: true);
+      await temporaryFile.rename(filePath);
+    } catch (_) {
+      if (temporaryFile.existsSync()) temporaryFile.deleteSync();
+      rethrow;
     }
-    await file.writeAsString(content, mode: FileMode.writeOnly);
   });
 }
 
