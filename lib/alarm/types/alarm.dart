@@ -106,6 +106,14 @@ class Alarm extends CustomizableListItem {
   DateTime? get currentScheduleDateTime =>
       _snoozeTime ?? activeSchedule.currentScheduleDateTime;
   int get currentScheduleId => activeSchedule.currentAlarmRunnerId;
+
+  /// The ids of the schedules that the system should currently have.
+  Iterable<int> get scheduledIds => [
+        if (isEnabled)
+          for (final runner in activeAlarmRunners)
+            if (runner.currentScheduleDateTime != null) runner.id as int,
+        if (isEnabled && isSnoozed) id,
+      ];
   int get snoozeCount => _snoozeCount;
   bool get maxSnoozeIsReached => _snoozeCount >= maxSnoozes;
   bool get canBeSnoozed =>

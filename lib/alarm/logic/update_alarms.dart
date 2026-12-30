@@ -22,10 +22,9 @@ Future<void> cancelAllAlarms() => scheduleLock.synchronized(() async {
 // Update the state of all the alarms and save them to the disk
 // This is called both when an alarm triggers, as well as when the device boots
 // up, so we can check for alarms that rung when the device was off
+// Alarms are rescheduled in place, so they stay scheduled during the update
 Future<void> updateAlarms(String description) =>
     scheduleLock.synchronized(() async {
-      await cancelAllAlarms();
-
       List<Alarm> alarms = await loadList("alarms");
 
       for (Alarm alarm in alarms) {
@@ -38,9 +37,21 @@ Future<void> updateAlarms(String description) =>
       alarms.removeWhere((alarm) => alarm.isMarkedForDeletion);
 
       await saveList("alarms", alarms);
+      await _cancelOrphanedSchedules(alarms);
 
       _notifyAlarmsChanged();
     });
+
+/// Cancels the schedules that do not belong to any of [alarms] anymore.
+Future<void> _cancelOrphanedSchedules(List<Alarm> alarms) async {
+  final activeIds = alarms.expand((alarm) => alarm.scheduledIds).toSet();
+  final scheduleIds = await loadList<ScheduleId>('alarm_schedule_ids');
+  for (final scheduleId in scheduleIds) {
+    if (!activeIds.contains(scheduleId.id)) {
+      await cancelAlarm(scheduleId.id, ScheduledNotificationType.alarm);
+    }
+  }
+}
 
 Future<void> updateAlarmById(
         int scheduleId, Future<void> Function(Alarm) callback) =>

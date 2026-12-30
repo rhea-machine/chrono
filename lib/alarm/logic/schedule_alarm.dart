@@ -11,6 +11,17 @@ import 'package:clock_app/common/utils/list_storage.dart';
 import 'package:clock_app/common/utils/time_of_day.dart';
 import 'package:clock_app/developer/logic/logger.dart';
 import 'package:clock_app/settings/data/settings_schema.dart';
+import 'package:flutter/foundation.dart';
+
+/// Whether alarms are sent to the system. Off by default in tests, as the
+/// plugins are not available there.
+@visibleForTesting
+bool isSchedulingEnabled = !Platform.environment.containsKey('FLUTTER_TEST');
+
+String _getScheduleIdsKey(ScheduledNotificationType type) =>
+    type == ScheduledNotificationType.alarm
+        ? 'alarm_schedule_ids'
+        : 'timer_schedule_ids';
 
 Future<void> scheduleAlarm(
   int scheduleId,
@@ -26,59 +37,30 @@ Future<void> scheduleAlarm(
         'Attempted to schedule alarm in the past. Schedule time: $startDate, current time: $now');
   }
 
-  if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+  if (isSchedulingEnabled) {
     await scheduleLock.synchronized(() async {
-      // await cancelAlarm(scheduleId, type);
-      List<AlarmEvent> alarmEvents = await loadList<AlarmEvent>('alarm_events');
-      for (var event in alarmEvents) {
-        if (event.scheduleId == scheduleId) {
-          event.isActive = false;
-        }
-      }
-
-      String name = type == ScheduledNotificationType.alarm
-          ? 'alarm_schedule_ids'
-          : 'timer_schedule_ids';
+      String name = _getScheduleIdsKey(type);
       List<ScheduleId> scheduleIds = await loadList<ScheduleId>(name);
-      scheduleIds.removeWhere((id) => id.id == scheduleId);
-      //
-      // if (type == ScheduledNotificationType.alarm) {
-      //   await cancelAlarmReminderNotification(scheduleId);
-      // }
+      final isUnchanged = scheduleIds.any((id) =>
+          id.id == scheduleId &&
+          id.startDate?.millisecondsSinceEpoch ==
+              startDate.millisecondsSinceEpoch &&
+          id.alarmClock == alarmClock);
 
-      await AndroidAlarmManager.cancel(scheduleId);
+      if (!isUnchanged) {
+        await _logAlarmEvent(scheduleId, startDate, description, type);
 
-      // This is for logging purposes
-      alarmEvents.insert(
-          0,
-          AlarmEvent(
-            scheduleId: scheduleId,
-            description: description,
-            startDate: startDate,
-            eventTime: DateTime.now(),
-            notificationType: type,
-            isActive: true,
-          ));
-      int maxLogs = appSettings
-          .getGroup('Developer Options')
-          .getSetting('Max logs')
-          .value
-          .floor();
-      while (alarmEvents.length > maxLogs) {
-        alarmEvents.removeLast();
+        // We store all scheduled ids so we can cancel them all if needed
+        scheduleIds.removeWhere((id) => id.id == scheduleId);
+        scheduleIds.add(ScheduleId(
+            id: scheduleId, startDate: startDate, alarmClock: alarmClock));
+        await saveList<ScheduleId>(name, scheduleIds);
       }
-      await saveList<AlarmEvent>('alarm_events', alarmEvents);
 
-      // We store all scheduled ids so we can cancel them all if needed
-      scheduleIds.add(ScheduleId(id: scheduleId));
-      await saveList<ScheduleId>(name, scheduleIds);
-
-      //
-      // if (type == ScheduledNotificationType.alarm && !snooze) {
-      // }
-      //
-      // Scheduling the actual alarm
-      await AndroidAlarmManager.oneShotAt(
+      // Scheduling the actual alarm. This replaces any alarm with the same id,
+      // so there is no need to cancel it first. Unchanged alarms are also sent
+      // to the system, as it may have lost them (e.g. after a force stop).
+      final isScheduled = await AndroidAlarmManager.oneShotAt(
         startDate,
         scheduleId,
         triggerScheduledNotification,
@@ -94,14 +76,47 @@ Future<void> scheduleAlarm(
         },
       );
 
-      logger.t(
-          'Scheduled alarm $scheduleId for $startDate of type ${type.name}: $description');
+      if (!isScheduled) {
+        logger.e('Failed to schedule alarm $scheduleId for $startDate');
+      } else if (!isUnchanged) {
+        logger.t(
+            'Scheduled alarm $scheduleId for $startDate of type ${type.name}: $description');
+      }
     });
   }
 }
 
+Future<void> _logAlarmEvent(int scheduleId, DateTime startDate,
+    String description, ScheduledNotificationType type) async {
+  List<AlarmEvent> alarmEvents = await loadList<AlarmEvent>('alarm_events');
+  for (var event in alarmEvents) {
+    if (event.scheduleId == scheduleId) {
+      event.isActive = false;
+    }
+  }
+  alarmEvents.insert(
+      0,
+      AlarmEvent(
+        scheduleId: scheduleId,
+        description: description,
+        startDate: startDate,
+        eventTime: DateTime.now(),
+        notificationType: type,
+        isActive: true,
+      ));
+  int maxLogs = appSettings
+      .getGroup('Developer Options')
+      .getSetting('Max logs')
+      .value
+      .floor();
+  while (alarmEvents.length > maxLogs) {
+    alarmEvents.removeLast();
+  }
+  await saveList<AlarmEvent>('alarm_events', alarmEvents);
+}
+
 Future<void> cancelAlarm(int scheduleId, ScheduledNotificationType type) async {
-  if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+  if (isSchedulingEnabled) {
     await scheduleLock.synchronized(() async {
       List<AlarmEvent> alarmEvents = await loadList<AlarmEvent>('alarm_events');
       for (var event in alarmEvents) {
@@ -111,9 +126,7 @@ Future<void> cancelAlarm(int scheduleId, ScheduledNotificationType type) async {
       }
       await saveList<AlarmEvent>('alarm_events', alarmEvents);
 
-      String name = type == ScheduledNotificationType.alarm
-          ? 'alarm_schedule_ids'
-          : 'timer_schedule_ids';
+      String name = _getScheduleIdsKey(type);
       List<ScheduleId> scheduleIds = await loadList<ScheduleId>(name);
       scheduleIds.removeWhere((id) => id.id == scheduleId);
       await saveList<ScheduleId>(name, scheduleIds);
@@ -138,7 +151,7 @@ Future<void> scheduleSnoozeAlarm(int scheduleId, Duration delay,
     ScheduledNotificationType type, String description) async {
   await scheduleAlarm(scheduleId, DateTime.now().add(delay), description,
       type: type, snooze: true);
-  if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+  if (isSchedulingEnabled) {
     await createSnoozeNotification(scheduleId, DateTime.now().add(delay));
   }
 
