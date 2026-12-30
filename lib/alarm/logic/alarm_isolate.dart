@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer';
 import 'dart:isolate';
 import 'dart:ui';
@@ -84,18 +85,32 @@ void stopScheduledNotification(List<dynamic> message) {
       "[stopScheduledNotification] Alarm stop triggered $scheduleId, isolate: ${Service.getIsolateId(Isolate.current)}");
 }
 
-void triggerAlarm(int scheduleId, Json params) async {
+Future<void> triggerAlarm(int scheduleId, Json params) async {
   logger.i("Alarm triggered $scheduleId");
   if (params == null) {
     logger.e("Params was null when triggering alarm");
     return;
   }
 
+  // Ring before updating the alarms, so that nothing in the update can delay or
+  // prevent it.
+  try {
+    await _ringAlarm(scheduleId, params);
+  } catch (e) {
+    logger.e("Error while ringing alarm $scheduleId: $e");
+  }
+
+  try {
+    await updateAlarms("triggerAlarm(): Updating all alarms on trigger",
+        triggeredId: scheduleId);
+  } catch (e) {
+    logger.e("Error while updating alarms after trigger: $e");
+  }
+}
+
+Future<void> _ringAlarm(int scheduleId, Map<String, dynamic> params) async {
   Alarm? alarm = getAlarmById(scheduleId);
   DateTime now = DateTime.now();
-
-  // Note: this won't effect the variable `alarm` as we have already retrieved that
-  await updateAlarms("triggerAlarm(): Updating all alarms on trigger");
 
   // Skip the alarm in the following cases:
   if (alarm == null) {
@@ -134,12 +149,15 @@ void triggerAlarm(int scheduleId, Json params) async {
     RingtonePlayer.pause();
   }
 
+  // Don't wait for the sound to load to show the notification
+  unawaited(RingtonePlayer.playAlarm(alarm).catchError((e) {
+    logger.e("Error while playing alarm $scheduleId: $e");
+  }));
+
   // Remove any existing alarm notifications
   if (RingingManager.isAlarmRinging) {
     await removeAlarmNotification(ScheduledNotificationType.alarm);
   }
-
-  RingtonePlayer.playAlarm(alarm);
   RingingManager.ringAlarm(scheduleId);
 
   /*
@@ -200,26 +218,34 @@ void triggerTimer(int scheduleId, Json params) async {
   logger.i("[triggerTimer] Timer triggered $scheduleId");
   ClockTimer? timer = getTimerById(scheduleId);
 
-  if (timer == null || !timer.isRunning) {
-    await updateTimers("triggerTimer(): Updating all timers on trigger");
-    return;
+  // Ring before updating the timers, for the same reason as the alarms
+  if (timer != null && timer.isRunning) {
+    try {
+      await _ringTimer(timer);
+    } catch (e) {
+      logger.e("Error while ringing timer $scheduleId: $e");
+    }
   }
 
   await updateTimers("triggerTimer(): Updating all timers on trigger");
+}
 
+Future<void> _ringTimer(ClockTimer timer) async {
   // Pause any currently ringing alarms. We will continue them after the timer
   // is dismissed
   if (RingingManager.isAlarmRinging) {
     // RingtonePlayer.pause();
   }
 
+  unawaited(RingtonePlayer.playTimer(timer).catchError((e) {
+    logger.e("Error while playing timer ${timer.id}: $e");
+  }));
+
   // Remove any existing timer notifications
   if (RingingManager.isTimerRinging) {
     await removeAlarmNotification(ScheduledNotificationType.timer);
   }
-
-  RingtonePlayer.playTimer(timer);
-  RingingManager.ringTimer(scheduleId);
+  RingingManager.ringTimer(timer.id);
 
   showAlarmNotification(
     type: ScheduledNotificationType.timer,

@@ -36,6 +36,10 @@ List<AlarmSchedule> createSchedules(SettingGroup settings) {
   ];
 }
 
+/// How long the system and the alarm isolate may take to ring a due alarm. They
+/// can need several minutes when the device is waking up.
+const _maxTriggerDelay = Duration(minutes: 10);
+
 class Alarm extends CustomizableListItem {
   late Time _time;
   bool _isEnabled = true;
@@ -106,6 +110,15 @@ class Alarm extends CustomizableListItem {
   DateTime? get currentScheduleDateTime =>
       _snoozeTime ?? activeSchedule.currentScheduleDateTime;
   int get currentScheduleId => activeSchedule.currentAlarmRunnerId;
+
+  /// Whether the alarm has just reached its time and is about to ring, or has
+  /// started ringing without being updated yet.
+  bool get isDue {
+    final scheduleTime = currentScheduleDateTime;
+    if (!isEnabled || scheduleTime == null) return false;
+    final delay = DateTime.now().difference(scheduleTime);
+    return !delay.isNegative && delay < _maxTriggerDelay;
+  }
 
   /// The ids of the schedules that the system should currently have.
   Iterable<int> get scheduledIds => [

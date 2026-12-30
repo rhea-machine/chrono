@@ -23,11 +23,19 @@ Future<void> cancelAllAlarms() => scheduleLock.synchronized(() async {
 // This is called both when an alarm triggers, as well as when the device boots
 // up, so we can check for alarms that rung when the device was off
 // Alarms are rescheduled in place, so they stay scheduled during the update
-Future<void> updateAlarms(String description) =>
+//
+// Alarms that are due are left as they are, otherwise they would be moved to
+// their next date before they get to ring. The update that follows the ringing
+// handles them, by passing the schedule that triggered as [triggeredId].
+Future<void> updateAlarms(String description, {int? triggeredId}) =>
     scheduleLock.synchronized(() async {
       List<Alarm> alarms = await loadList("alarms");
 
       for (Alarm alarm in alarms) {
+        final isTriggered =
+            triggeredId != null && alarm.hasScheduleWithId(triggeredId);
+        if (alarm.isDue && !isTriggered) continue;
+
         await alarm.update(description);
         if (alarm.isMarkedForDeletion) {
           await alarm.disable();

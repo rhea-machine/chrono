@@ -93,7 +93,10 @@ void main() {
     });
 
     test('are canceled by an update when their alarm is gone', () async {
-      await saveList('alarms', await loadList<Alarm>('alarms')..removeAt(0));
+      await saveList(
+          'alarms',
+          await loadList<Alarm>('alarms')
+            ..removeAt(0));
 
       await updateAlarms('test');
 

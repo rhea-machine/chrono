@@ -14,7 +14,6 @@ class FakeAlarmManager {
   void install() {
     const alarmChannel = MethodChannel(
         'dev.fluttercommunity.plus/android_alarm_manager', JSONMethodCodec());
-    const notificationChannel = MethodChannel('awesome_notifications');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -29,8 +28,6 @@ class FakeAlarmManager {
       }
       return true;
     });
-    messenger.setMockMethodCallHandler(
-        notificationChannel, (call) async => true);
     AndroidAlarmManager.setTestOverrides(
         getCallbackHandle: (_) => CallbackHandle.fromRawHandle(1));
     isSchedulingEnabled = true;
@@ -38,7 +35,6 @@ class FakeAlarmManager {
     addTearDown(() {
       isSchedulingEnabled = false;
       messenger.setMockMethodCallHandler(alarmChannel, null);
-      messenger.setMockMethodCallHandler(notificationChannel, null);
     });
   }
 }
