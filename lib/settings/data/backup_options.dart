@@ -6,6 +6,7 @@ import 'package:clock_app/app.dart';
 import 'package:clock_app/clock/types/city.dart';
 import 'package:clock_app/common/types/tag.dart';
 import 'package:clock_app/common/utils/json_serialize.dart';
+import 'package:clock_app/common/utils/isolate_lock.dart';
 import 'package:clock_app/common/utils/list_storage.dart';
 import 'package:clock_app/settings/data/settings_schema.dart';
 import 'package:clock_app/settings/types/backup_option.dart';
@@ -104,13 +105,15 @@ final backupOptions = [
       return await loadTextFile("alarms");
     },
     decode: (context, value) async {
-      final existingItems = await loadList<Alarm>("alarms");
-      final itemsToAdd = listFromString<Alarm>(value)
-          .where((alarm) => !existingItems
-              .any((existingAlarm) => existingAlarm.isEqualTo(alarm)))
-          .map((alarm) => Alarm.fromAlarm(alarm));
-      await saveList<Alarm>("alarms", [...itemsToAdd, ...existingItems]);
-      await updateAlarms("Updated alarms on importing backup");
+      await scheduleLock.synchronized(() async {
+        final existingItems = await loadList<Alarm>("alarms");
+        final itemsToAdd = listFromString<Alarm>(value)
+            .where((alarm) => !existingItems
+                .any((existingAlarm) => existingAlarm.isEqualTo(alarm)))
+            .map((alarm) => Alarm.fromAlarm(alarm));
+        await saveList<Alarm>("alarms", [...itemsToAdd, ...existingItems]);
+        await updateAlarms("Updated alarms on importing backup");
+      });
     },
   ),
   BackupOption(
@@ -120,13 +123,15 @@ final backupOptions = [
       return await loadTextFile("timers");
     },
     decode: (context, value) async {
-      final existingItems = await loadList<ClockTimer>("timers");
-      final itemsToAdd = listFromString<ClockTimer>(value)
-          .where((timer) => !existingItems
-              .any((existingTimer) => existingTimer.isEqualTo(timer)))
-          .map((timer) => ClockTimer.from(timer));
-      await saveList<ClockTimer>("timers", [...itemsToAdd, ...existingItems]);
-      await updateTimers("Updated timers on importing backup");
+      await scheduleLock.synchronized(() async {
+        final existingItems = await loadList<ClockTimer>("timers");
+        final itemsToAdd = listFromString<ClockTimer>(value)
+            .where((timer) => !existingItems
+                .any((existingTimer) => existingTimer.isEqualTo(timer)))
+            .map((timer) => ClockTimer.from(timer));
+        await saveList<ClockTimer>("timers", [...itemsToAdd, ...existingItems]);
+        await updateTimers("Updated timers on importing backup");
+      });
     },
   ),
   BackupOption(

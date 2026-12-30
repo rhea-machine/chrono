@@ -179,10 +179,10 @@ class Alarm extends CustomizableListItem {
   // Skipping the alarm doesn't actually remove the scheduled alarm. Instead, it
   // just doesn't ring the alarm when it triggers. We don't remove the schedule
   // because it is required to chain-schedule the next alarms in daily/weekly/date/range schedules
-  void skip() {
+  Future<void> skip() async {
     _skippedTime = currentScheduleDateTime;
     // We reschedule the alarm as a non-alarmclock so it is no longer visible to the system
-    schedule("skip(): Update alarm on skip");
+    await schedule("skip(): Update alarm on skip");
   }
 
   void cancelSkip() {
@@ -199,9 +199,9 @@ class Alarm extends CustomizableListItem {
     }
   }
 
-  void setShouldSkip(bool shouldSkip) {
+  Future<void> setShouldSkip(bool shouldSkip) async {
     if (shouldSkip) {
-      skip();
+      await skip();
     } else {
       cancelSkip();
     }

@@ -1,9 +1,9 @@
 import 'dart:convert';
 
+import 'package:clock_app/alarm/logic/update_alarms.dart';
 import 'package:clock_app/alarm/types/alarm.dart';
 import 'package:clock_app/alarm/types/schedules/weekly_alarm_schedule.dart';
 import 'package:clock_app/common/types/notification_type.dart';
-import 'package:clock_app/common/utils/list_storage.dart';
 import 'package:clock_app/developer/logic/logger.dart';
 import 'package:clock_app/navigation/types/app_visibility.dart';
 import 'package:clock_app/notifications/logic/alarm_notifications.dart';
@@ -73,10 +73,7 @@ void handleIntent(Intent? receivedIntent, BuildContext context,
             alarm.setSetting(context, "Label", message);
           }
 
-          alarm.update("handleIntent(): Alarm set by external app");
-          List<Alarm> alarms = await loadList<Alarm>("alarms");
-          alarms.add(alarm);
-          await saveList("alarms", alarms);
+          await addAlarm(alarm, "handleIntent(): Alarm set by external app");
           onSetAlarm(alarm);
 
           // Update the frontend UI if app is open

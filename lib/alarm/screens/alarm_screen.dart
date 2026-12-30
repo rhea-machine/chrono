@@ -1,6 +1,7 @@
 import 'package:clock_app/alarm/data/alarm_list_filters.dart';
 import 'package:clock_app/alarm/data/alarm_sort_options.dart';
 import 'package:clock_app/alarm/logic/new_alarm_snackbar.dart';
+import 'package:clock_app/alarm/logic/update_alarms.dart';
 import 'package:clock_app/alarm/types/alarm.dart';
 import 'package:clock_app/alarm/utils/next_alarm.dart';
 import 'package:clock_app/alarm/widgets/alarm_card.dart';
@@ -46,7 +47,7 @@ class _AlarmScreenState extends State<AlarmScreen> {
 
   void update(value) {
     setState(() {});
-    _listController.changeItems((alarms) => {});
+    _listController.changeItems((alarms) => {}, callOnModifyList: false);
   }
 
   @override
@@ -115,14 +116,43 @@ class _AlarmScreenState extends State<AlarmScreen> {
     );
   }
 
+  /// Edits the stored version of [alarms], as other isolates may have changed
+  /// them since they were loaded, then refreshes the list.
+  Future<List<Alarm>> _editAlarms(
+      List<Alarm> alarms, Future<void> Function(Alarm alarm) edit) async {
+    final editedAlarms =
+        await editAlarms(alarms.map((alarm) => alarm.id), (alarms) async {
+      for (final alarm in alarms) {
+        await edit(alarm);
+      }
+    });
+    _reloadAlarms();
+    return editedAlarms;
+  }
+
+  void _reloadAlarms() {
+    if (!mounted) return;
+    _listController.reload();
+    setState(() => nextAlarm = getNextAlarm());
+  }
+
+  /// Reloads the list if an update from another isolate replaced its items
+  /// while [alarm] was being added or deleted, before the list saves itself.
+  void _syncListAfterChange(Alarm alarm, {required bool isStored}) {
+    final isListed =
+        _listController.getItems().any((item) => item.id == alarm.id);
+    if (isListed != isStored) _reloadAlarms();
+  }
+
   Future<void> _handleCustomizeAlarm(Alarm alarm) async {
     await _openCustomizeAlarmScreen(alarm, onSave: (newAlarm) async {
-      // The alarm id changes for the new alarm, so we have to cancel the old one
-      await alarm.cancel();
-      alarm.copyFrom(newAlarm);
-      await alarm
-          .handleEdit("_handleCustomizeAlarm(): Alarm customized by the user");
-      _listController.changeItems((alarms) {});
+      await _editAlarms([alarm], (alarm) async {
+        // The alarm id changes for the new alarm, so we have to cancel the old one
+        await alarm.cancel();
+        alarm.copyFrom(newAlarm);
+        await alarm.handleEdit(
+            "_handleCustomizeAlarm(): Alarm customized by the user");
+      });
       _showNextScheduleSnackBar(newAlarm);
     });
   }
@@ -146,30 +176,33 @@ class _AlarmScreenState extends State<AlarmScreen> {
           AppLocalizations.of(context)!.cannotDisableAlarmWhileSnoozedSnackbar,
           fab: true, navBar: true);
     } else {
-      await alarm.setIsEnabled(value,
-          "_handleEnableChangeAlarm(): Alarm enable set to $value by user");
-      _listController.changeItems((alarms) {});
-      _showNextScheduleSnackBar(alarm);
+      final editedAlarms = await _editAlarms(
+          [alarm],
+          (alarm) => alarm.setIsEnabled(value,
+              "_handleEnableChangeAlarm(): Alarm enable set to $value by user"));
+      editedAlarms.forEach(_showNextScheduleSnackBar);
     }
   }
 
   Future<void> _handleEnableChangeMultiple(
       List<Alarm> alarms, bool value) async {
-    for (var alarm in alarms) {
+    bool isAnyLocked = false;
+    final editedAlarms = await _editAlarms(alarms, (alarm) async {
       if (!alarm.canBeDisabledWhenSnoozed && !value && alarm.isSnoozed) {
-        showSnackBar(
-            context,
-            AppLocalizations.of(context)!
-                .cannotDisableAlarmWhileSnoozedSnackbar,
-            fab: true,
-            navBar: true);
+        isAnyLocked = true;
       } else {
         await alarm.setIsEnabled(value,
             "_handleEnableChangeMultipleAlarms(): Alarm enable set to $value by user");
-        _showNextScheduleSnackBar(alarm);
       }
+    });
+    if (!mounted) return;
+    if (isAnyLocked) {
+      showSnackBar(context,
+          AppLocalizations.of(context)!.cannotDisableAlarmWhileSnoozedSnackbar,
+          fab: true, navBar: true);
+    } else if (editedAlarms.isNotEmpty) {
+      _showNextScheduleSnackBar(editedAlarms.last);
     }
-    _listController.changeItems((alarms) {});
   }
 
   Future<void> _handleShiftAlarmTimes(List<Alarm> alarms) async {
@@ -191,26 +224,23 @@ class _AlarmScreenState extends State<AlarmScreen> {
       if (offset == null || !mounted) return;
 
       // Background updates may have reloaded the list while the dialog was open.
-      final selectedIds = alarms.map((alarm) => alarm.id).toSet();
-      final currentAlarms = _listController
-          .getItems()
-          .where((alarm) => selectedIds.contains(alarm.id))
-          .toList();
-      if (currentAlarms.isEmpty) return;
-      if (currentAlarms.any((alarm) => alarm.isSnoozed)) {
-        showSnackBar(context, localizations.cannotShiftSnoozedAlarms,
-            fab: true, navBar: true);
-        return;
-      }
-
-      for (final alarm in currentAlarms) {
-        await alarm.shiftTime(offset);
-      }
-      if (mounted) {
-        showSnackBar(
-            context, localizations.alarmTimesShifted(currentAlarms.length),
-            fab: true, navBar: true);
-      }
+      bool isAnySnoozed = false;
+      final shiftedAlarms =
+          await editAlarms(alarms.map((alarm) => alarm.id), (alarms) async {
+        isAnySnoozed = alarms.any((alarm) => alarm.isSnoozed);
+        if (isAnySnoozed) return;
+        for (final alarm in alarms) {
+          await alarm.shiftTime(offset);
+        }
+      });
+      if (shiftedAlarms.isEmpty || !mounted) return;
+      showSnackBar(
+          context,
+          isAnySnoozed
+              ? localizations.cannotShiftSnoozedAlarms
+              : localizations.alarmTimesShifted(shiftedAlarms.length),
+          fab: true,
+          navBar: true);
     } catch (error, stackTrace) {
       logger.e('Failed to shift alarm times',
           error: error, stackTrace: stackTrace);
@@ -220,7 +250,7 @@ class _AlarmScreenState extends State<AlarmScreen> {
       }
     } finally {
       _isShiftingAlarms = false;
-      if (mounted) _listController.changeItems((alarms) {});
+      _reloadAlarms();
     }
   }
 
@@ -228,22 +258,18 @@ class _AlarmScreenState extends State<AlarmScreen> {
     _listController.deleteItem(alarm);
   }
 
-  void _handleSkipChange(Alarm alarm, bool value) {
-    alarm.setShouldSkip(value);
-    _listController.changeItems((alarms) {});
-  }
+  Future<void> _handleSkipChange(Alarm alarm, bool value) =>
+      _handleSkipChangeMultiple([alarm], value);
 
-  void _handleSkipChangeMultiple(List<Alarm> alarms, bool value) {
-    for (var alarm in alarms) {
-      alarm.setShouldSkip(value);
-    }
-    _listController.changeItems((alarms) {});
+  Future<void> _handleSkipChangeMultiple(List<Alarm> alarms, bool value) async {
+    await _editAlarms(alarms, (alarm) => alarm.setShouldSkip(value));
   }
 
   Future<void> _handleDismissAlarm(Alarm alarm) async {
-    await alarm.cancelSnooze();
-    await alarm.update("_handleDismissAlarm(): Alarm dismissed by user");
-    _listController.changeItems((alarms) {});
+    await _editAlarms([alarm], (alarm) async {
+      await alarm.cancelSnooze();
+      await alarm.update("_handleDismissAlarm(): Alarm dismissed by user");
+    });
   }
 
   void handleAddAlarmActon() {
@@ -332,11 +358,11 @@ class _AlarmScreenState extends State<AlarmScreen> {
           action: (alarms) async {
             List<int> randomIndices =
                 await getNRandomRingtoneIndices(alarms.length);
-            for (var alarm in alarms) {
+            await _editAlarms(alarms, (alarm) async {
               final setting = alarm.settings.getSetting("Melody")
                   as DynamicSelectSetting<FileItem>;
               setting.setIndex(context, randomIndices.removeAt(0));
-            }
+            });
           }),
     ];
   }
@@ -358,11 +384,14 @@ class _AlarmScreenState extends State<AlarmScreen> {
           ),
           onTapItem: (alarm, index) => _handleCustomizeAlarm(alarm),
           onAddItem: (alarm) async {
-            await alarm.update("onAddItem(): Alarm added by user");
+            await addAlarm(alarm, "onAddItem(): Alarm added by user",
+                index: _listController.getItems().indexOf(alarm));
+            _syncListAfterChange(alarm, isStored: true);
             _showNextScheduleSnackBar(alarm);
           },
           onDeleteItem: (alarm) async {
-            await alarm.disable();
+            await deleteAlarm(alarm);
+            _syncListAfterChange(alarm, isStored: false);
           },
           placeholderText: AppLocalizations.of(context)!.noAlarmMessage,
           reloadOnPop: true,

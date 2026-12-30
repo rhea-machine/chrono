@@ -155,7 +155,7 @@ Future<void> dismissAlarmNotification(int scheduleId,
       break;
     case AlarmDismissType.skip:
       await updateAlarmById(scheduleId, (alarm) async {
-        alarm.setShouldSkip(true);
+        await alarm.setShouldSkip(true);
       });
       break;
     case AlarmDismissType.snooze:
