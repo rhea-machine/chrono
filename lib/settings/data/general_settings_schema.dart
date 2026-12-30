@@ -276,7 +276,7 @@ SettingGroup generalSettingsSchema = SettingGroup(
           getDescription: (context) => AppLocalizations.of(context)!
               .useBackgroundServiceSettingDescription,
           onChange: (context, value) {
-            stopBackgroundService();
+            updateBackgroundService();
           },
           searchTags: ["background", "service"],
         ),

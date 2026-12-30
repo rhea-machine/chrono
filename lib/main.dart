@@ -50,10 +50,8 @@ void main() async {
   await updateTimers("Update Timers on Start");
   AppVisibility.initialize();
   initForegroundTask();
-  initBackgroundService();
+  updateBackgroundService();
   initializeIsolatePorts();
 
   runApp(const App());
-
-  registerHeadlessBackgroundService();
 }

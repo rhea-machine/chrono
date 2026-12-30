@@ -44,6 +44,21 @@ Future<void> stopBackgroundService() async {
   await BackgroundFetch.stop();
 }
 
+/// Starts or stops the background service according to the settings.
+Future<void> updateBackgroundService() async {
+  final reliabilitySettings =
+      appSettings.getGroup('General').getGroup('Reliability');
+  if (!reliabilitySettings.getSetting('useBackgroundService').value) {
+    await stopBackgroundService();
+    return;
+  }
+
+  final double interval =
+      reliabilitySettings.getSetting('backgroundServiceInterval').value;
+  await initBackgroundService(interval: interval.toInt());
+  await BackgroundFetch.registerHeadlessTask(handleBackgroundServiceTask);
+}
+
 // [Android-only] This "Headless Task" is run when the Android app is terminated with `enableHeadless: true`
 @pragma('vm:entry-point')
 void handleBackgroundServiceTask(HeadlessTask task) async {
@@ -68,17 +83,4 @@ void handleBackgroundServiceTask(HeadlessTask task) async {
       "[handleBackgroundServiceTask] Update timers in background service");
 
   BackgroundFetch.finish(taskId);
-}
-
-void registerHeadlessBackgroundService() {
-  if (appSettings
-          .getGroup('General')
-          .getGroup('Reliability')
-          .getSetting('useBackgroundService')
-          .value ==
-      false) {
-    return;
-  }
-
-  BackgroundFetch.registerHeadlessTask(handleBackgroundServiceTask);
 }
